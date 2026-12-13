@@ -11,7 +11,7 @@ export function risk({quantity,price,multiplier=10,existing=2000000,outstanding=
   return {pass:reason==="PASS",reason,notional,projected,remaining:limit-projected,limit};
 }
 // Seeded isolation forest, 32 trees, 32 normal synthetic training samples/tree.
-function model(role){
+export function model(role){
   let seed=role==="service"?82:41;
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296;
   const data=Array.from({length:64},()=>[(role==="service"?5:1)+random()*3,random()*.18]);

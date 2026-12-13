@@ -2,6 +2,9 @@ name: TradeShield lab CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * 1'
 permissions:
   contents: read
 jobs:
@@ -16,7 +19,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node --check docs/engine.mjs && node --check server.mjs
-      - run: node --test tests/engine.test.mjs
+      - run: node --test tests/engine.test.mjs tests/evaluation.test.mjs
+      - run: node benchmarks/evaluate.mjs > evaluation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tradeshield-evaluation-node-${{ matrix.node }}
+          path: evaluation.json
       - name: Local HTTP security smoke
         shell: bash
         run: |
@@ -42,5 +50,10 @@ jobs:
           assert.equal((await fetch(base+"/orders/"+x.order.id+"?account=A",{method:"DELETE",headers:{authorization:"Bearer demo-human"}})).status,200);
           const page=await fetch(base+"/");assert.equal(page.status,200);assert.match(await page.text(),/SIMULATION ONLY/);
           assert.equal((await fetch(base+"/engine.mjs")).status,200);
+          for (const route of ["/visual-lab.html","/architecture-atlas.svg","/visual-audit.md"]) assert.equal((await fetch(base+route)).status,200);
+          assert.equal((await fetch(base+"/health",{headers:{origin:"https://untrusted.invalid"}})).status,403);
+          const {request}=await import("node:http");
+          const badHost=await new Promise((resolve,reject)=>{const r=request(base+"/health",{headers:{Host:"untrusted.invalid"}},res=>{res.resume();resolve(res.statusCode)});r.on("error",reject);r.end();});
+          assert.equal(badHost,403);
           console.log("HTTP smoke passed: acceptance, replay, cross-account, conflict, credentials, ownership, cancellation and static assets.");
           JS
