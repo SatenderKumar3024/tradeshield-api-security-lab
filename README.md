@@ -54,7 +54,8 @@ This is a gross increasing-notional reservation model, not margin or maximum los
 | 15 defensive scenarios and 21 engine regression cases | Implemented |
 | Production Keycloak, OAuth/OIDC, TLS and sender-constrained tokens | Not implemented |
 | Durable transactional storage, real fills, audit integrity and recovery | Not implemented |
-| Supervised ML, validated precision/recall, SHAP, production benchmarks | Not implemented |
+| Independent seeded feature-level precision/recall and engine latency report | Implemented; synthetic evaluation only |
+| Supervised ML, representative real-session validation, SHAP, production benchmarks | Not implemented |
 | Live brokerage or exchange integration | Explicitly excluded |
 
 ## Quickstart
@@ -64,7 +65,8 @@ Requires Node.js 22 or later. No third-party runtime packages.
 ~~~bash
 git clone https://github.com/SatenderKumar3024/tradeshield-api-security-lab.git
 cd tradeshield-api-security-lab
-node --test tests/engine.test.mjs
+node --test tests/engine.test.mjs tests/evaluation.test.mjs
+node benchmarks/evaluate.mjs
 node server.mjs
 ~~~
 
@@ -109,3 +111,7 @@ The [engine](docs/engine.mjs) is the single implementation of gateway and risk l
 The design follows defensive concepts from OWASP API Security and IETF OAuth security guidance; see the architecture guide for references. No license was selected; public visibility does not grant an unspecified license. Contributions should use small reviewed changes, synthetic fixtures and regression tests. Never add real credentials or private records.
 
 **Portfolio purpose:** demonstrate how deterministic cybersecurity controls and behavioural machine learning cooperate without granting AI trading authority.
+
+## Automated maintenance and evaluation
+
+The loopback REST server validates Host and Origin, rejects non-origin-form request targets and malformed UTF-8, and serves the visual explorer and atlas locally. CI includes negative Host/Origin checks, a reproducible independent seeded feature-level model test, and measured in-process latency; the JSON report is uploaded as a workflow artifact. CI runs on push, PR, manual dispatch and weekly on the default branch when GitHub scheduling is enabled. Evaluation uses synthetic feature vectors with overlap, not actual labelled financial sessions; it does not tune the threshold on test data. No production authentication, durable transactional storage or external connectivity is added by these changes.
