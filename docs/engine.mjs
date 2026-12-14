@@ -28,6 +28,41 @@ export function model(role){
   const length=(t,x,d=0)=>t.n!==undefined?d+c(t.n):length(x[t.f]<t.cut?t.a:t.b,x,d+1);
   return x=>Math.round(100*2**(-(trees.reduce((s,t)=>s+length(t,x),0)/trees.length)/c(32)));
 }
+
+// Validation-only calibration. No production identity or order decision depends on this policy.
+export function syntheticWindows(role,seed,n=1000){
+  if(!["trader","service"].includes(role)||!Number.isInteger(n)||n<100||n>100000)throw Error("Invalid evaluation configuration");
+  let state=seed|0;
+  const random=()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296;
+  return Array.from({length:n},(_,i)=>{
+    const positive=i%20===0,typical=(role==="service"?5:1)+Math.floor(random()*4);
+    const count=positive?Math.min(10,typical+Math.floor(random()*5)):Math.min(10,typical+(random()<.1?2:0));
+    const rejected=positive?Math.floor(random()*(count+1)):Math.floor(random()*Math.max(1,Math.ceil(count*.25)));
+    return {positive,features:[count,rejected/count]};
+  });
+}
+const policyCache=new Map();
+export function reviewDecision(features,score,policy){
+  return features[1]>=policy.denialThreshold || score>=policy.scoreThreshold;
+}
+export function calibratedPolicy(role){
+  if(policyCache.has(role))return policyCache.get(role);
+  const scoring=model(role),validationSeed=role==="trader"?20261201:20261202;
+  const rows=syntheticWindows(role,validationSeed,4000).map(x=>({...x,score:scoring(x.features)}));
+  const negatives=rows.filter(x=>!x.positive).length;
+  let best=null;
+  // Include rule-only and model-only candidates; select maximum validation recall within a 1% FPR budget.
+  for(const denialThreshold of [.25,.30,.35,.40,.50,2]){
+    for(let scoreThreshold=0;scoreThreshold<=101;scoreThreshold++){
+      let tp=0,fp=0;const p={denialThreshold,scoreThreshold};
+      for(const x of rows)if(reviewDecision(x.features,x.score,p)){if(x.positive)tp++;else fp++;}
+      if(fp/negatives>.01)continue;
+      if(!best||tp>best.tp||(tp===best.tp&&fp<best.fp))best={...p,tp,fp,validationSeed,validationSize:rows.length,validationFpr:fp/negatives};
+    }
+  }
+  const policy=Object.freeze(best);policyCache.set(role,policy);return policy;
+}
+
 export const scenarios=[
  ["Normal human",{}],["Normal algorithm",{token:"demo-algo",account:"B"}],["Invalid credential",{token:"invalid"}],["Expired credential",{token:"demo-expired"}],
  ["Cross-account",{account:"B"}],["Duplicate order",{repeat:true}],["Excessive volume",{burst:true}],["Elevated-risk session",{token:"demo-algo",account:"A"}],
@@ -87,7 +122,8 @@ export class Lab{
     if(e.mlDown||!Object.hasOwn(this.models,e.role))return {id:e.id,status:"UNAVAILABLE"};
     const s=(this.sessions.get(e.identity)||[]).filter(x=>x.time>e.time-10);s.push(e);this.sessions.set(e.identity,s);
     const features=[s.length,s.filter(x=>x.decision==="DENY").length/s.length],score=this.models[e.role](features);
-    const a={id:e.id,identity:e.identity,score,features,model:"seeded-isolation-forest-v1",band:score>=70?"REVIEW":"OBSERVE"};
+    const policy=calibratedPolicy(e.role);
+    const a={id:e.id,identity:e.identity,score,features,model:"validation-selected-hybrid-v2",policy,band:reviewDecision(features,score,policy)?"REVIEW":"OBSERVE"};
     if(a.band==="REVIEW"){this.alerts.push(a);if(this.alerts.length>200)this.alerts.shift();}return a;
   }
 }
