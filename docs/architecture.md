@@ -33,7 +33,7 @@ The browser is an educational sandbox, not an authoritative security boundary. T
 | Exchange and reconciliation | Lab.orders / exposure | Valid order or cancellation | Synchronous reservation/release | Accepted/cancelled order |
 | Telemetry | Lab.events / queue | Decision | Bounded append, count overflow | Correlated trace |
 | Model | model / analyzeNext | Recent count, rejection fraction | Seeded isolation forest by role | Score or unavailable |
-| Review | Lab.alerts | Score | Threshold 70 | Review recommendation |
+| Review | Lab.alerts | Score and denial fraction | Validation-selected hybrid | Review recommendation |
 | UI | index.html | Actual trace and model result | Replay, charts, controls | Live-like local visualization |
 | API | server.mjs | Local HTTP | Invoke same engine, return filtered fields | Local simulated response |
 | QA | tests/engine.test.mjs / CI | Fixtures | Assertions and HTTP smoke | Fail pipeline on regression |
@@ -89,7 +89,7 @@ Request -> received -> mandatory controls -> allowed or denied
 Allowed new order -> ACCEPTED -> CANCELLED
 Accepted duplicate -> original snapshot (no transition)
 Every decision -> bounded telemetry -> model score or unavailable
-Score >= 70 -> review record only
+Validation-selected rule OR forest score -> review record only
 Cancellation -> lower reserved exposure -> next risk check
 Reset/restart -> empty in-memory maps -> initial fixtures
 ~~~
@@ -163,3 +163,8 @@ Portfolio summary: Built a synthetic trading API security lab with role/account 
 ## 12. Maintenance and independent synthetic evaluation
 
 The local HTTP boundary enforces the loopback Host allowlist, checks Origin, rejects absolute-form targets, caps raw bytes and rejects malformed UTF-8. Its visual explorer and atlas are served from an explicit allowlist. The feature-level evaluation script uses the actual exported role-specific model, two independent seeds and a fixed threshold of 70; it reports confusion counts, precision, recall, FPR and F1. The separate benchmark measures only in-process gateway handling of mixed synthetic requests, excludes initialization, networking and ML queue drain, and includes latency percentiles and host metadata. Run node benchmarks/evaluate.mjs. CI tests metrics reconciliation, reproducibility and HTTP security boundaries and uploads the JSON report. These are not representative held-out real-session accuracy or production load tests. Weekly CI does not replace dependency review or independent security validation.
+
+
+## v2 operating point
+
+The historical threshold of 70 is retained solely as an evaluation baseline (zero recall on 200 historical positive windows). The current policy is selected using separate validation windows and compared on frozen fresh test seeds. No production or representative real-session accuracy claim; see the current CI JSON for measured results.
