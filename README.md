@@ -115,3 +115,22 @@ The design follows defensive concepts from OWASP API Security and IETF OAuth sec
 ## Automated maintenance and evaluation
 
 The loopback REST server validates Host and Origin, rejects non-origin-form request targets and malformed UTF-8, and serves the visual explorer and atlas locally. CI includes negative Host/Origin checks, a reproducible independent seeded feature-level model test, and measured in-process latency; the JSON report is uploaded as a workflow artifact. CI runs on push, PR, manual dispatch and weekly on the default branch when GitHub scheduling is enabled. Evaluation uses synthetic feature vectors with overlap, not actual labelled financial sessions; it does not tune the threshold on test data. No production authentication, durable transactional storage or external connectivity is added by these changes.
+
+## Final audit correction — behavioural review v2
+
+The prior threshold-70 model missed all 200 positive windows across 4,000 historical synthetic observations. This finding is not erased. The revised runtime combines a role-specific forest with a deterministic denial-fraction rule; validation seeds 20261201/02 select thresholds within a 1% validation FPR budget, then frozen test seeds 20261215/16 compare legacy, rule-only and candidate policies. Run `node benchmarks/evaluate.mjs`; CI publishes actual confusion counts, recall, FPR, incremental recall and whether the 85% recall / 2% FPR research target is met. Test outcomes are not used to select thresholds. An unmet target remains a negative research result. The mandatory gateway never depends on a model review.
+
+Configuration: loopback port 8787; only fictional fixture credentials. No production secrets or external exchange. See the latest visual QA artifact for current screenshots.
+
+Roadmap: validation on realistic authorized session data, durable reservations, OIDC/mTLS, and independently reviewed security controls.
+
+### Measured v2 results (fresh frozen test, run 49232095435)
+
+| Role / seed | Legacy recall | Rule-only recall | Candidate recall | Candidate FPR |
+|---|---:|---:|---:|---:|
+| Trader / 20261215 | 0% | 78% | 78% | 0% |
+| Trader / 20261216 | 0% | 80% | 80% | 0% |
+| Service / 20261215 | 0% | 80% | 80% | 0% |
+| Service / 20261216 | 0% | 84% | 84% | 0% |
+
+Aggregate: 161/200 positives detected, 0/3,800 negatives flagged; 80.5% recall, 0% observed FPR. The rules alone equal the selected policy on this test, so no incremental ML value is established. All four partitions miss the 85% recall research target. Keep rule-based review as the demonstrated baseline; the forest is experimental. [Measured CI artifact](https://github.com/SatenderKumar3024/tradeshield-api-security-lab/actions/runs/49232095435).
