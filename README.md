@@ -123,3 +123,14 @@ The prior threshold-70 model missed all 200 positive windows across 4,000 histor
 Configuration: loopback port 8787; only fictional fixture credentials. No production secrets or external exchange. See the latest visual QA artifact for current screenshots.
 
 Roadmap: validation on realistic authorized session data, durable reservations, OIDC/mTLS, and independently reviewed security controls.
+
+### Measured v2 results (fresh frozen test, run 49232095435)
+
+| Role / seed | Legacy recall | Rule-only recall | Candidate recall | Candidate FPR |
+|---|---:|---:|---:|---:|
+| Trader / 20261215 | 0% | 78% | 78% | 0% |
+| Trader / 20261216 | 0% | 80% | 80% | 0% |
+| Service / 20261215 | 0% | 80% | 80% | 0% |
+| Service / 20261216 | 0% | 84% | 84% | 0% |
+
+Aggregate: 161/200 positives detected, 0/3,800 negatives flagged; 80.5% recall, 0% observed FPR. The rules alone equal the selected policy on this test, so no incremental ML value is established. All four partitions miss the 85% recall research target. Keep rule-based review as the demonstrated baseline; the forest is experimental. [Measured CI artifact](https://github.com/SatenderKumar3024/tradeshield-api-security-lab/actions/runs/49232095435).
